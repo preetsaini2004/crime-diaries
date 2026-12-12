@@ -94,13 +94,15 @@ async function sparqlOnce(query) {
   if (!res.ok) throw Object.assign(new Error(`Wikidata answered ${res.status}: ${(await res.text()).slice(0, 300)}`), { status: res.status });
   return (await res.json()).results.bindings;
 }
-/* the public endpoint times out now and then (504); try up to 4 times, waiting longer each time */
+/* the public endpoint times out now and then (500 or 504), sometimes for several minutes in a row, and the connection
+   can drop; try up to 7 times, doubling the wait each time (30s, 1, 2, 4, 8, 8 min: about 24 minutes in all) */
 async function sparql(query) {
   for (let i = 1; ; i++) {
     try { return await sparqlOnce(query) } catch (e) {
-      if (i >= 4 || (e.status >= 400 && e.status < 500 && e.status !== 429)) throw e; /* a bad query never succeeds on retry */
-      console.warn(`${e.message.split(String.fromCharCode(10))[0]}; retrying in ${15 * i}s`);
-      await new Promise(r => setTimeout(r, 15000 * i));
+      if (i >= 7 || (e.status >= 400 && e.status < 500 && e.status !== 429)) throw e; /* a bad query never succeeds on retry */
+      const wait = Math.min(30 * 2 ** (i - 1), 480);
+      console.warn(`${e.message.split(String.fromCharCode(10))[0]}; retrying in ${wait}s`);
+      await new Promise(r => setTimeout(r, wait * 1000));
     }
   }
 }

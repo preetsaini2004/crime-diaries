@@ -35,7 +35,9 @@ async function get(p, ua) {
   for (let i = 1; ; i++) {
     const wait = last + PAUSE - Date.now(); if (wait > 0) await new Promise(ok => setTimeout(ok, wait));
     last = Date.now();
-    const r = await fetch(API + '?' + new URLSearchParams({ format: 'json', formatversion: 2, maxlag: 5, ...p }), { headers: { 'User-Agent': ua } });
+    /* a dropped connection ("fetch failed", "other side closed") is retried like any other failure */
+    const r = await fetch(API + '?' + new URLSearchParams({ format: 'json', formatversion: 2, maxlag: 5, ...p }), { headers: { 'User-Agent': ua } })
+      .catch(e => ({ ok: false, status: (e.cause && e.cause.code) || e.message, headers: new Headers() }));
     const j = r.ok ? await r.json().catch(() => null) : null;
     if (j && !j.error) return j;
     if (i >= 8) throw new Error(`Wikipedia API: ${r.status} ${j && j.error ? j.error.code : ''}`);
